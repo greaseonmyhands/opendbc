@@ -134,6 +134,13 @@ class GMNonSccPlatformConfig(GMPlatformConfig):
     self.sp_flags |= GMFlagsSP.NON_ACC
 
 
+class GMNonSccNoCameraPlatformConfig(GMNonSccPlatformConfig):
+  # NON_ACC car with no LKA camera to sit behind the harness (e.g. K2XX pickups with a UFL or no camera)
+  def init(self):
+    super().init()
+    self.sp_flags |= GMFlagsSP.NO_CAMERA
+
+
 class CAR(Platforms):
   HOLDEN_ASTRA = GMASCMPlatformConfig(
     [GMCarDocs("Holden Astra 2017")],
@@ -244,7 +251,7 @@ class CAR(Platforms):
     [GMNonAccCarDocs("Chevrolet Suburban Non-ACC 2016-20")],
     CarSpecs(wheelbase=3.302, steerRatio=17.3, centerToFrontRatio=0.49),
   )
-  GMC_SIERRA_NON_ACC_K2XX = GMNonSccPlatformConfig(
+  GMC_SIERRA_NON_ACC_K2XX = GMNonSccNoCameraPlatformConfig(
     [GMNonAccCarDocs("GMC Sierra 1500 Non-ACC 2015")],
     # wheelbase 3.645 m: confirmed, double cab short bed, 143.5 in
     # steerRatio 17.3: K2XX family value, unmeasured on this truck (log-fit planned)
