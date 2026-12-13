@@ -10,6 +10,8 @@ from enum import IntFlag
 
 class GMFlagsSP(IntFlag):
   NON_ACC = 1
+  # No LKA camera behind the harness (panda bus 2 carries nothing): skip camera-bus reads/writes
+  NO_CAMERA = 2
 
 
 class GMSafetyFlagsSP:
