@@ -1004,6 +1004,16 @@
     ],
     "package": "Driver Alert Package II"
   },
+  "GMC Sierra 1500 Non-ACC 2015": {
+    "platform": "GMC_SIERRA_NON_ACC_K2XX",
+    "make": "GMC",
+    "brand": "gm",
+    "model": "Sierra 1500 Non-ACC",
+    "year": [
+      "2015"
+    ],
+    "package": "No Adaptive Cruise Control (Non-ACC)"
+  },
   "Honda Accord 2018-22": {
     "platform": "HONDA_ACCORD",
     "make": "Honda",
