@@ -262,4 +262,11 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
                      CAR.CHEVROLET_TRAILBLAZER_NON_ACC_2ND_GEN, CAR.CADILLAC_XT5_NON_ACC_1ST_GEN):
       stock_cp.dashcamOnly = True
 
+    # K2XX Sierra: FIRST-DRIVES ONLY engagement floor. The EPS accepts LKA
+    # commands only above ~38 mph, so hold openpilot engagement at 40 mph
+    # until the baseline drives are logged and accepted. Then delete this
+    # block to fall back to the NON_ACC default of 24 mph (the CC-long floor).
+    if candidate == CAR.GMC_SIERRA_NON_ACC_K2XX:
+      stock_cp.minEnableSpeed = 40 * CV.MPH_TO_MS  # 40 mph
+
     return ret

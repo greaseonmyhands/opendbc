@@ -244,6 +244,15 @@ class CAR(Platforms):
     [GMNonAccCarDocs("Chevrolet Suburban Non-ACC 2016-20")],
     CarSpecs(wheelbase=3.302, steerRatio=17.3, centerToFrontRatio=0.49),
   )
+  GMC_SIERRA_NON_ACC_K2XX = GMNonSccPlatformConfig(
+    [GMNonAccCarDocs("GMC Sierra 1500 Non-ACC 2015")],
+    # wheelbase 3.645 m: confirmed, double cab short bed, 143.5 in
+    # steerRatio 17.3: K2XX family value, unmeasured on this truck (log-fit planned)
+    # centerToFrontRatio 0.49: copied from Suburban NON_ACC, unmeasured
+    # tireStiffnessFactor 1.0: stated explicitly (GMCarSpecs); same effective
+    # value the Suburban entry inherits silently from the CarSpecs base default
+    GMCarSpecs(wheelbase=3.645, steerRatio=17.3, centerToFrontRatio=0.49, tireStiffnessFactor=1.0),
+  )
   CADILLAC_CT6_NON_ACC_1ST_GEN = GMNonSccPlatformConfig(
     [GMNonAccCarDocs("Cadillac CT6 Non-ACC 2017-18")],
     CarSpecs(wheelbase=3.11, steerRatio=17.7, centerToFrontRatio=0.4),
