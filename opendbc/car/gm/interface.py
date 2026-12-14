@@ -257,6 +257,9 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       stock_cp.minEnableSpeed = 24 * CV.MPH_TO_MS  # 24 mph
       stock_cp.minSteerSpeed = 3.0   # ~6 mph
 
+    if ret.flags & GMFlagsSP.NO_CAMERA:
+      ret.safetyParam |= GMSafetyFlagsSP.NO_CAMERA
+
     # dashcamOnly platforms: untested platforms, need user validations
     if candidate in (CAR.CHEVROLET_SUBURBAN_NON_ACC_11TH_GEN, CAR.CADILLAC_CT6_NON_ACC_1ST_GEN,
                      CAR.CHEVROLET_TRAILBLAZER_NON_ACC_2ND_GEN, CAR.CADILLAC_XT5_NON_ACC_1ST_GEN):

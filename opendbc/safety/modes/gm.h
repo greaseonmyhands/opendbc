@@ -227,6 +227,13 @@ static safety_config gm_init(uint16_t param) {
     {0x184, 2, 8, .check_relay = true},
   };
 
+  // sunnypilot: NON_ACC with no LKA camera behind the harness. The ECM reads cruise buttons on
+  // the powertrain bus, where the BCM also transmits 0x1E1 continuously, so no relay check on it.
+  static const CanMsg GM_NO_CAMERA_TX_MSGS[] = {
+    {0x180, 0, 4, .check_relay = true},
+    {0x1E1, 0, 7, .check_relay = false},
+  };
+
   if (GET_FLAG(param, GM_PARAM_HW_CAM)) {
     safety_setup.gm_hw = GM_CAM;
     safety_setup.gm_long_limits = &GM_CAM_LONG_LIMITS;
@@ -238,7 +245,10 @@ static safety_config gm_init(uint16_t param) {
   safety_setup.gm_pcm_cruise = (safety_setup.gm_hw == GM_CAM);
 
   const uint16_t GM_PARAM_SP_NON_ACC = 1;
+  const uint16_t GM_PARAM_SP_NO_CAMERA = 2;
   safety_setup.gm_non_acc = GET_FLAG(safety_setup.current_safety_param_sp, GM_PARAM_SP_NON_ACC);
+  const bool gm_no_camera = safety_setup.gm_non_acc && (safety_setup.gm_hw == GM_CAM) &&
+                            GET_FLAG(safety_setup.current_safety_param_sp, GM_PARAM_SP_NO_CAMERA);
 
   safety_config ret;
   if (safety_setup.gm_hw == GM_CAM) {
@@ -262,6 +272,9 @@ static safety_config gm_init(uint16_t param) {
 
   if (safety_setup.gm_non_acc) {
     SET_TX_MSGS(GM_CAM_TX_MSGS, ret);
+    if (gm_no_camera) {
+      SET_TX_MSGS(GM_NO_CAMERA_TX_MSGS, ret);
+    }
     if (gm_ev) {
       SET_RX_CHECKS(gm_non_acc_ev_rx_checks, ret);
     } else {
@@ -269,8 +282,9 @@ static safety_config gm_init(uint16_t param) {
     }
   }
 
-  // ASCM does not forward any messages
-  if (safety_setup.gm_hw == GM_ASCM) {
+  // ASCM does not forward any messages; neither does NO_CAMERA (nothing behind the harness).
+  // Set last: SET_TX_MSGS / SET_RX_CHECKS reset disable_forwarding.
+  if ((safety_setup.gm_hw == GM_ASCM) || gm_no_camera) {
     ret.disable_forwarding = true;
   }
   return ret;

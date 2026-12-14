@@ -231,6 +231,41 @@ class TestGmCameraEVNonACCSafety(TestGmCameraNonACCSafety, TestGmEVSafetyBase):
   pass
 
 
+class TestGmCameraNonACCNoCameraSafety(TestGmCameraNonACCSafety):
+  """NON_ACC with no LKA camera behind the harness (K2XX Sierra): nothing on bus 2.
+
+  The ECM reads cruise buttons on bus 0, so CANCEL goes there, alongside the real BCM's
+  0x1E1 (no relay check on it: the BCM transmits it on bus 0 all the time). Nothing is
+  sent on, or forwarded to or from, bus 2.
+  """
+  TX_MSGS = [[0x180, 0], [0x1E1, 0]]  # pt bus only
+  RELAY_MALFUNCTION_ADDRS = {0: (0x180,)}  # ASCMLKASteeringCmd
+  FWD_BLACKLISTED_ADDRS: dict[int, list[int]] = {}
+  FWD_BUS_LOOKUP: dict[int, int] = {}
+  BUTTONS_BUS = 0  # rx and tx
+
+  def setUp(self):
+    super().setUp()
+    self._safety_param_sp = GMSafetyFlagsSP.NON_ACC | GMSafetyFlagsSP.NO_CAMERA
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+
+  def test_bcm_buttons_on_bus0_no_relay_malfunction(self):
+    for btn in (Buttons.UNPRESS, Buttons.CANCEL, Buttons.RES_ACCEL):
+      self.assertTrue(self._rx(self.packer.make_can_msg_safety("ASCMSteeringButton", 0, {"ACCButtons": btn})))
+      self.assertFalse(self.safety.get_relay_malfunction())
+
+  def test_no_camera_bus_tx(self):
+    self._rx(self._pcm_status_msg(True))
+    for addr, values, name in ((0x1E1, {"ACCButtons": Buttons.CANCEL}, "ASCMSteeringButton"),
+                               (0x184, {}, "PSCMStatus")):
+      self.assertFalse(self._tx(self.packer.make_can_msg_safety(name, 2, values)), hex(addr))
+
+
+class TestGmCameraEVNonACCNoCameraSafety(TestGmCameraNonACCNoCameraSafety, TestGmEVSafetyBase):
+  pass
+
+
 class TestGmIgnition(common.CanIgnitionSafetyTest):
   DBC = "gm_global_a_powertrain_generated"
   IGNITION_VALUES = range(4)

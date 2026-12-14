@@ -9,8 +9,8 @@ import unittest
 from opendbc.car import Bus, gen_empty_fingerprint, structs
 from opendbc.car.can_definitions import CanData
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.gm.values import CAR, CarControllerParams
-from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP
+from opendbc.car.gm.values import CAR, CanBus, CarControllerParams
+from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP, GMSafetyFlagsSP
 
 NO_CAMERA_CAR = CAR.GMC_SIERRA_NON_ACC_K2XX
 CAMERA_CONTROL_CAR = CAR.CHEVROLET_SUBURBAN_NON_ACC_11TH_GEN  # NON_ACC with a real camera behind the harness
@@ -74,6 +74,119 @@ class TestGMNoCamera(unittest.TestCase):
       CI.update([(t, [])])
       _, sends = CI.apply(CC, CC_SP, t)
       assert not any(addr == 0x184 for addr, _, _ in sends)
+
+# Real 0x1E1 CANCEL frames from the '15's parked capture
+# (exchange/files/2026-12-14-button-capture-15/can-20261214-071534.csv), keyed by rolling counter.
+REAL_15_CANCEL = {
+  0: bytes.fromhex("000000010060AF"),
+  1: bytes.fromhex("0000000101659E"),
+  2: bytes.fromhex("00000001026A8D"),
+  3: bytes.fromhex("00000001036F7C"),
+}
+
+
+def button_frame(counter, button):
+  # ASCMSteeringButton as the '15's BCM sends it (ACCAlwaysOne=1), for feeding the parser
+  cks = (0xFF + counter * 0x4EF - ((button - 1) << 4)) & 0xFFF
+  return bytes([0, 0, 0, 1, counter, (button << 4) | (cks >> 8), cks & 0xFF])
+
+
+def run_cancel(car, frames, bcm_counter_start=0):
+  """Stock cruise engaged on bus 0 (0x3D1), openpilot not engaged so controlsd asserts cancel.
+
+  The BCM's 0x1E1 runs on bus 0 with an advancing counter; returns every 0x1E1 we send,
+  with the BCM counter seen just before it.
+  """
+  CI = make_ci(car)
+  CC = structs.CarControl()
+  CC.cruiseControl.cancel = True
+  CC, CC_SP = CC.as_reader(), structs.CarControlSP()
+  out = []
+  for i in range(frames):
+    t = (i + 1) * DT_NANOS
+    ctr = (bcm_counter_start + i // 3) % 4  # BCM ~33 Hz vs 100 Hz controls loop
+    CI.update([(t, [CanData(0x1E1, button_frame(ctr, 1), 0)])])
+    _, sends = CI.apply(CC, CC_SP, t)
+    out += [(ctr, addr, dat, bus) for addr, dat, bus in sends if addr == 0x1E1]
+  return out
+
+
+class TestGMNoCameraCancel(unittest.TestCase):
+  """Increment 1: openpilot's CANCEL reaches the ECM on bus 0 (it was going to the empty camera bus)."""
+
+  def test_safety_flag(self):
+    CI = make_ci(NO_CAMERA_CAR)
+    assert CI.CP_SP.safetyParam & GMSafetyFlagsSP.NO_CAMERA
+    assert CI.CP_SP.safetyParam & GMSafetyFlagsSP.NON_ACC
+    assert not make_ci(CAMERA_CONTROL_CAR).CP_SP.safetyParam & GMSafetyFlagsSP.NO_CAMERA
+
+  def test_cancel_on_powertrain_with_next_counter(self):
+    sent = run_cancel(NO_CAMERA_CAR, 300)
+    assert len(sent) > 0
+    for bcm_ctr, _, dat, bus in sent:
+      assert bus == CanBus.POWERTRAIN
+      assert dat[4] & 0x3 == (bcm_ctr + 1) % 4  # next counter after the BCM's last frame
+      assert (dat[5] >> 4) & 0x7 == 6  # CANCEL
+
+  def test_cancel_frames_match_real_15_bytes(self):
+    sent = run_cancel(NO_CAMERA_CAR, 300)
+    seen = set()
+    for _, _, dat, _ in sent:
+      ctr = dat[4] & 0x3
+      assert dat == REAL_15_CANCEL[ctr], (ctr, dat.hex())
+      seen.add(ctr)
+    assert seen == {0, 1, 2, 3}
+
+  def test_cancel_spacing(self):
+    # Never faster than the stock 0.04 s button spacing
+    send_frames = []
+    CI = make_ci(NO_CAMERA_CAR)
+    CC = structs.CarControl()
+    CC.cruiseControl.cancel = True
+    CC, CC_SP = CC.as_reader(), structs.CarControlSP()
+    for i in range(300):
+      t = (i + 1) * DT_NANOS
+      CI.update([(t, [CanData(0x1E1, button_frame((i // 3) % 4, 1), 0)])])
+      _, sends = CI.apply(CC, CC_SP, t)
+      if any(addr == 0x1E1 for addr, _, _ in sends):
+        send_frames.append(i)
+    gaps = [b - a for a, b in zip(send_frames, send_frames[1:], strict=False)]
+    assert gaps and min(gaps) >= 5, gaps
+
+  def test_no_cancel_without_request(self):
+    CI = make_ci(NO_CAMERA_CAR)
+    CC, CC_SP = structs.CarControl().as_reader(), structs.CarControlSP()
+    for i in range(300):
+      t = (i + 1) * DT_NANOS
+      CI.update([(t, [CanData(0x1E1, button_frame((i // 3) % 4, 1), 0)])])
+      _, sends = CI.apply(CC, CC_SP, t)
+      assert not any(addr == 0x1E1 for addr, _, _ in sends)
+
+  def test_cancel_frames_pass_panda_safety(self):
+    # The frames the car code sends must pass the panda's GM safety as configured for this car
+    from opendbc.car.structs import CarParams
+    from opendbc.safety.tests.libsafety import libsafety_py
+    from opendbc.safety.tests.common import CANPackerSafety
+    CI = make_ci(NO_CAMERA_CAR)
+    safety = libsafety_py.libsafety
+    safety.set_current_safety_param_sp(CI.CP_SP.safetyParam)
+    safety.set_safety_hooks(CarParams.SafetyModel.gm, CI.CP.safetyConfigs[0].safetyParam)
+    safety.init_tests()
+    packer = CANPackerSafety("gm_global_a_powertrain_generated")
+    sent = run_cancel(NO_CAMERA_CAR, 100)
+    assert sent
+    for engaged in (True, False):
+      safety.safety_rx_hook(packer.make_can_msg_safety("ECMCruiseControl", 0, {"CruiseActive": engaged}))
+      for _, addr, dat, bus in sent:
+        assert safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, bus, dat)) == engaged
+        # the same frame on the empty camera bus is never allowed
+        assert not safety.safety_tx_hook(libsafety_py.make_CANPacket(addr, CanBus.CAMERA, dat))
+    assert not safety.get_relay_malfunction()
+
+  def test_control_camera_car_cancels_on_camera_bus(self):
+    sent = run_cancel(CAMERA_CONTROL_CAR, 300)
+    assert len(sent) > 0
+    assert all(bus == CanBus.CAMERA for _, _, _, bus in sent)
 
 
 if __name__ == "__main__":
