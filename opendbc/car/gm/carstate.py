@@ -8,6 +8,8 @@ from opendbc.car.gm.values import DBC, AccState, CruiseButtons, STEER_THRESHOLD,
 from opendbc.sunnypilot.car.gm.carstate_ext import CarStateExt
 from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP
 
+LOW_SPEED_ALERT_HYST = 1.0 * CV.MPH_TO_MS
+
 ButtonType = structs.CarState.ButtonEvent.Type
 TransmissionType = structs.CarParams.TransmissionType
 NetworkLocation = structs.CarParams.NetworkLocation
@@ -27,6 +29,7 @@ class CarState(CarStateBase, CarStateExt):
     self.cluster_speed_hyst_gap = CV.KPH_TO_MS / 2.
     self.cluster_min_speed = CV.KPH_TO_MS / 2.
 
+    self.low_speed_alert = False
     self.loopback_lka_steering_cmd_updated = False
     self.loopback_lka_steering_cmd_ts_nanos = 0
     self.pt_lka_steering_cmd_counter = 0
@@ -161,7 +164,15 @@ class CarState(CarStateBase, CarStateExt):
                               {1: ButtonType.gapAdjustCruise})
       ]
 
-    if ret.vEgo < self.CP.minSteerSpeed:
+    if self.CP_SP.flags & GMFlagsSP.NO_CAMERA:
+      # K2XX: minSteerSpeed is 40 mph, a cruising speed, so hold the alert until 1 mph above it
+      # instead of chiming on and off around the threshold
+      if ret.vEgo < self.CP.minSteerSpeed:
+        self.low_speed_alert = True
+      elif ret.vEgo > self.CP.minSteerSpeed + LOW_SPEED_ALERT_HYST:
+        self.low_speed_alert = False
+      ret.lowSpeedAlert = self.low_speed_alert
+    elif ret.vEgo < self.CP.minSteerSpeed:
       ret.lowSpeedAlert = True
 
     CarStateExt.update_ext(self, ret, can_parsers)

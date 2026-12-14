@@ -7,7 +7,9 @@ an unanswered read keeps canValid false forever and openpilot never engages.
 import unittest
 
 from opendbc.car import Bus, gen_empty_fingerprint, structs
+from opendbc.can import CANPacker
 from opendbc.car.can_definitions import CanData
+from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.gm.values import CAR, CanBus, CarControllerParams
 from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP, GMSafetyFlagsSP
@@ -15,6 +17,7 @@ from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP, GMSafetyFlagsSP
 NO_CAMERA_CAR = CAR.GMC_SIERRA_NON_ACC_K2XX
 CAMERA_CONTROL_CAR = CAR.CHEVROLET_SUBURBAN_NON_ACC_11TH_GEN  # NON_ACC with a real camera behind the harness
 DT_NANOS = 10_000_000
+PT_PACKER = CANPacker("gm_global_a_powertrain_generated")
 
 
 def make_ci(car):
@@ -74,6 +77,41 @@ class TestGMNoCamera(unittest.TestCase):
       CI.update([(t, [])])
       _, sends = CI.apply(CC, CC_SP, t)
       assert not any(addr == 0x184 for addr, _, _ in sends)
+
+def speed_frames(mph):
+  """Wheel speeds for the K2XX (EBCMWheelSpdFront/Rear) at a given road speed."""
+  kph = mph * CV.MPH_TO_KPH
+  return [CanData(*PT_PACKER.make_can_msg("EBCMWheelSpdFront", 0, {"FLWheelSpd": kph, "FRWheelSpd": kph})),
+          CanData(*PT_PACKER.make_can_msg("EBCMWheelSpdRear", 0, {"RLWheelSpd": kph, "RRWheelSpd": kph}))]
+
+
+class TestGMNoCameraSteerFloor(unittest.TestCase):
+  """The K43 EPS ignores LKA torque below ~38 mph without faulting. minSteerSpeed must cover that band
+  (controlsd drops latActive below it) and the driver must be told (lowSpeedAlert)."""
+
+  def test_min_steer_speed_covers_eps_floor(self):
+    CI = make_ci(NO_CAMERA_CAR)
+    assert CI.CP.minSteerSpeed >= 39 * CV.MPH_TO_MS
+    assert CI.CP.minEnableSpeed >= CI.CP.minSteerSpeed
+
+  def test_other_non_acc_unchanged(self):
+    assert make_ci(CAMERA_CONTROL_CAR).CP.minSteerSpeed == 3.0
+
+  def test_low_speed_alert_hysteresis(self):
+    CI = make_ci(NO_CAMERA_CAR)
+    alerts = {}
+    t = 0
+    for mph in (50, 39, 40.5, 41.5, 40.5, 39.5):
+      for _ in range(100):  # let the speed filter settle
+        t += DT_NANOS
+        CS, _ = CI.update([(t, speed_frames(mph))])
+      alerts.setdefault(mph, []).append(CS.lowSpeedAlert)
+    assert alerts[50] == [False]
+    assert alerts[39] == [True]
+    assert alerts[40.5] == [True, False]  # held on the way up, off on the way down
+    assert alerts[41.5] == [False]
+    assert alerts[39.5] == [True]
+
 
 # Real 0x1E1 CANCEL frames from the '15's parked capture
 # (exchange/files/2026-12-14-button-capture-15/can-20261214-071534.csv), keyed by rolling counter.
