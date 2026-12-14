@@ -147,8 +147,12 @@ static bool gm_tx_hook(const CANPacket_t *msg) {
   if (safety_setup.gm_pcm_cruise && (msg->addr == 0x1E1U)) {
     uint8_t button = (msg->data[5] >> 4) & 0x7U;
 
-    bool allowed_cancel = (button == 6U) && safety.cruise_engaged_prev;
-    if (!allowed_cancel) {
+    bool allowed_cancel = (button == GM_BTN_CANCEL) && safety.cruise_engaged_prev;
+    // sunnypilot CC-long: RES/SET move the PCM set speed only while engaged. With cruise off they
+    // would resume or engage cruise, so cruise must already be engaged.
+    bool allowed_cc_long = safety_setup.gm_cc_long && ((button == GM_BTN_RESUME) || (button == GM_BTN_SET)) &&
+                           safety.controls_allowed && safety.cruise_engaged_prev;
+    if (!(allowed_cancel || allowed_cc_long)) {
       tx = false;
     }
   }
@@ -249,6 +253,8 @@ static safety_config gm_init(uint16_t param) {
   safety_setup.gm_non_acc = GET_FLAG(safety_setup.current_safety_param_sp, GM_PARAM_SP_NON_ACC);
   const bool gm_no_camera = safety_setup.gm_non_acc && (safety_setup.gm_hw == GM_CAM) &&
                             GET_FLAG(safety_setup.current_safety_param_sp, GM_PARAM_SP_NO_CAMERA);
+  const uint16_t GM_PARAM_SP_CC_LONG = 4;
+  safety_setup.gm_cc_long = gm_no_camera && GET_FLAG(safety_setup.current_safety_param_sp, GM_PARAM_SP_CC_LONG);
 
   safety_config ret;
   if (safety_setup.gm_hw == GM_CAM) {
