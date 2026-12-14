@@ -13,7 +13,7 @@ from opendbc.car.gm.values import CanBus
 from opendbc.car.structs import CarParams
 from opendbc.safety.tests.common import CANPackerSafety
 from opendbc.safety.tests.libsafety import libsafety_py
-from opendbc.sunnypilot.car.gm.icbm import MAX_SET_SPEED, MIN_SET_SPEED, TAP_SPACING_S
+from opendbc.sunnypilot.car.gm.icbm import MAX_SET_SPEED, MIN_SET_SPEED, TAP_SPACING_S, min_set_speed
 from opendbc.sunnypilot.car.gm.tests.test_no_camera import CAMERA_CONTROL_CAR, NO_CAMERA_CAR, DT_NANOS, button_frame, make_ci
 from opendbc.sunnypilot.car.gm.values_ext import GMSafetyFlagsSP
 
@@ -104,14 +104,24 @@ class TestGMICBM(unittest.TestCase):
     assert all((dat[5] >> 4) & 0x7 == 6 for _, _, dat, _ in sent)
 
   def test_min_set_speed(self):
-    floor_mph = round(MIN_SET_SPEED * CV.MS_TO_MPH)
-    assert floor_mph == 24
-    for mph in (floor_mph, floor_mph - 1):
+    # PCM floor is 24 mph, but on the K2XX minSteerSpeed (40 mph) is higher and wins:
+    # CC-long must not slow the truck into the band where the EPS ignores steering
+    assert round(MIN_SET_SPEED * CV.MS_TO_MPH) == 24
+    _, CI = run(NO_CAMERA_CAR, SendButtonState.none, frames=1)
+    floor_mph = round(min_set_speed(CI.CP) * CV.MS_TO_MPH)
+    assert floor_mph == 40
+    for mph in (floor_mph, floor_mph - 1, 24):
       sent, _ = run(NO_CAMERA_CAR, SendButtonState.decrease, set_speed_mph=mph)
       assert not sent, mph
     assert run(NO_CAMERA_CAR, SendButtonState.decrease, set_speed_mph=floor_mph + 1)[0]
-    # increase is still allowed at the floor
+    # increase is still allowed at and below the floor
     assert run(NO_CAMERA_CAR, SendButtonState.increase, set_speed_mph=floor_mph)[0]
+    assert run(NO_CAMERA_CAR, SendButtonState.increase, set_speed_mph=30)[0]
+
+  def test_min_set_speed_is_pcm_floor_without_steer_floor(self):
+    CP = structs.CarParams()
+    CP.minSteerSpeed = 3.0
+    assert min_set_speed(CP) == MIN_SET_SPEED
 
   def test_max_set_speed(self):
     cap_mph = round(MAX_SET_SPEED * CV.MS_TO_MPH)

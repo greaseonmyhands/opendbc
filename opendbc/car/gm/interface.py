@@ -268,11 +268,16 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
                      CAR.CHEVROLET_TRAILBLAZER_NON_ACC_2ND_GEN, CAR.CADILLAC_XT5_NON_ACC_1ST_GEN):
       stock_cp.dashcamOnly = True
 
-    # K2XX Sierra: FIRST-DRIVES ONLY engagement floor. The EPS accepts LKA
-    # commands only above ~38 mph, so hold openpilot engagement at 40 mph
-    # until the baseline drives are logged and accepted. Then delete this
-    # block to fall back to the NON_ACC default of 24 mph (the CC-long floor).
+    # K2XX Sierra: the K43 EPS accepts LKA torque only above ~38 mph and below that ignores it
+    # WITHOUT a fault, so lateral can look engaged while nothing steers. MADS engages lateral at any
+    # speed, so the engagement floor alone does not cover this: minSteerSpeed is the real guard.
+    # Below it controlsd drops latActive and carstate raises lowSpeedAlert ("Steer Assist Unavailable
+    # Below 40 mph", with a prompt chime); the ICBM consumer also will not tap SET- below it.
+    # Lower only after the rack is shown to steer lower (EPS floor patch / bench 0x3E9 sweep).
+    # minEnableSpeed: FIRST-DRIVES ONLY engagement floor, same value until the baseline drives are
+    # accepted. Relaxing it to 24 mph does not lower steering: minSteerSpeed still holds at 40.
     if candidate == CAR.GMC_SIERRA_NON_ACC_K2XX:
+      stock_cp.minSteerSpeed = 40 * CV.MPH_TO_MS  # 40 mph
       stock_cp.minEnableSpeed = 40 * CV.MPH_TO_MS  # 40 mph
 
     return ret
