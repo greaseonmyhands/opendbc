@@ -416,6 +416,7 @@ typedef struct {
   bool enable_gas_interceptor;
 
   bool gm_non_acc;
+  bool gm_cc_long;
 
   bool honda_nidec_hybrid;
 

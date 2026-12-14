@@ -18,3 +18,5 @@ class GMSafetyFlagsSP:
   NON_ACC = 1
   # No LKA camera behind the harness: cruise buttons go on bus 0 next to the BCM's, nothing on bus 2
   NO_CAMERA = 2
+  # CC-long (ICBM): RES/SET on bus 0 while engaged; only honoured with NON_ACC + NO_CAMERA
+  CC_LONG = 4

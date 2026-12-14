@@ -6,6 +6,7 @@ from opendbc.car.gm import gmcan
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.gm.values import DBC, CanBus, CarControllerParams, CruiseButtons
 from opendbc.car.interfaces import CarControllerBase
+from opendbc.sunnypilot.car.gm.icbm import IntelligentCruiseButtonManagementInterface
 from opendbc.sunnypilot.car.gm.values_ext import GMFlagsSP
 
 VisualAlert = structs.CarControl.HUDControl.VisualAlert
@@ -18,9 +19,10 @@ CAMERA_CANCEL_DELAY_FRAMES = 10
 MIN_STEER_MSG_INTERVAL_MS = 15
 
 
-class CarController(CarControllerBase):
+class CarController(CarControllerBase, IntelligentCruiseButtonManagementInterface):
   def __init__(self, dbc_names, CP, CP_SP):
-    super().__init__(dbc_names, CP, CP_SP)
+    CarControllerBase.__init__(self, dbc_names, CP, CP_SP)
+    IntelligentCruiseButtonManagementInterface.__init__(self, CP, CP_SP)
     self.start_time = 0.
     self.apply_torque_last = 0
     self.apply_gas = 0
@@ -156,6 +158,10 @@ class CarController(CarControllerBase):
                                                   CruiseButtons.CANCEL))
           else:
             can_sends.append(gmcan.create_buttons(self.packer_pt, CanBus.CAMERA, CS.buttons_counter, CruiseButtons.CANCEL))
+
+      # CC-long (sunnypilot ICBM): RES/SET taps; shares button spacing with cancel, and cancel wins
+      can_sends.extend(IntelligentCruiseButtonManagementInterface.update_icbm(self, CC, CC_SP, CS, self.packer_pt, self.frame,
+                                                                              self.last_button_frame))
 
     if self.CP.networkLocation == NetworkLocation.fwdCamera and not self.CP_SP.flags & GMFlagsSP.NO_CAMERA:
       # Silence "Take Steering" alert sent by camera, forward PSCMStatus with HandsOffSWlDetectionStatus=1

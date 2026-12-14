@@ -266,6 +266,52 @@ class TestGmCameraEVNonACCNoCameraSafety(TestGmCameraNonACCNoCameraSafety, TestG
   pass
 
 
+class TestGmCameraNonACCNoCameraCCLongSafety(TestGmCameraNonACCNoCameraSafety):
+  """CC-long (sunnypilot ICBM) on a NO_CAMERA NON_ACC car: RES/SET on bus 0 to move the PCM set speed.
+
+  RES/SET are allowed only while controls are allowed AND stock cruise is engaged: with cruise off,
+  RES or SET would resume or engage cruise.
+  """
+  def setUp(self):
+    super().setUp()
+    self._safety_param_sp = GMSafetyFlagsSP.NON_ACC | GMSafetyFlagsSP.NO_CAMERA | GMSafetyFlagsSP.CC_LONG
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+
+  def test_buttons(self):
+    for engaged in (False, True):
+      self._rx(self._pcm_status_msg(engaged))
+      for controls_allowed in (False, True):
+        self.safety.set_controls_allowed(controls_allowed)
+        for btn in range(8):
+          if btn == Buttons.CANCEL:
+            should_tx = engaged
+          elif btn in (Buttons.RES_ACCEL, Buttons.DECEL_SET):
+            should_tx = engaged and controls_allowed
+          else:
+            should_tx = False
+          self.assertEqual(should_tx, self._tx(self._button_msg(btn)), (engaged, controls_allowed, btn))
+
+  def test_no_res_set_on_camera_bus(self):
+    self._rx(self._pcm_status_msg(True))
+    self.safety.set_controls_allowed(True)
+    for btn in (Buttons.RES_ACCEL, Buttons.DECEL_SET):
+      self.assertFalse(self._tx(self.packer.make_can_msg_safety("ASCMSteeringButton", 2, {"ACCButtons": btn})))
+
+
+class TestGmCameraEVNonACCNoCameraCCLongSafety(TestGmCameraNonACCNoCameraCCLongSafety, TestGmEVSafetyBase):
+  pass
+
+
+class TestGmCameraNonACCCCLongWithoutNoCameraSafety(TestGmCameraNonACCSafety):
+  """The CC_LONG flag only counts together with NO_CAMERA: a NON_ACC camera car stays cancel-only on bus 2."""
+  def setUp(self):
+    super().setUp()
+    self._safety_param_sp = GMSafetyFlagsSP.NON_ACC | GMSafetyFlagsSP.CC_LONG
+    self._reset_safety_hooks()
+    self.safety.init_tests()
+
+
 class TestGmIgnition(common.CanIgnitionSafetyTest):
   DBC = "gm_global_a_powertrain_generated"
   IGNITION_VALUES = range(4)

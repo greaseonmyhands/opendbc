@@ -259,6 +259,9 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
 
     if ret.flags & GMFlagsSP.NO_CAMERA:
       ret.safetyParam |= GMSafetyFlagsSP.NO_CAMERA
+      # CC-long: sunnypilot ICBM taps RES/SET on the powertrain bus
+      ret.intelligentCruiseButtonManagementAvailable = True
+      ret.safetyParam |= GMSafetyFlagsSP.CC_LONG
 
     # dashcamOnly platforms: untested platforms, need user validations
     if candidate in (CAR.CHEVROLET_SUBURBAN_NON_ACC_11TH_GEN, CAR.CADILLAC_CT6_NON_ACC_1ST_GEN,
