@@ -253,6 +253,14 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # steerActuatorDelay stays at the 0.1 baseline (the Silverado value); steerRatio is tracked
       # separately for a log-fit and matters far less under torque control than under PID.
       CarInterfaceBase.configure_torque_tune(candidate, stock_cp.lateralTuning)
+      # This truck's own logs (torqued live-learner, ~10k points over a 31 min highway drive, corroborated by
+      # two independent log reviews) consistently fit latAccelFactor ~1.5 and friction ~0.15 -- well below the
+      # Silverado baseline (1.9 / 0.112). The Silverado feedforward under-commands torque here, so the truck
+      # ran wide in curves (~half the requested lat accel). GM is not in torqued's ALLOWED_CARS, so the live
+      # value is never applied (lateralTorqueParameters.useParams stays False); bake the learned fit in as the
+      # static baseline instead.
+      stock_cp.lateralTuning.torque.latAccelFactor = 1.5
+      stock_cp.lateralTuning.torque.friction = 0.15
 
     # NON_ACC vehicles should use camera car speed thresholds
     if ret.flags & GMFlagsSP.NON_ACC:
