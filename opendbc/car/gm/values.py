@@ -253,12 +253,14 @@ class CAR(Platforms):
   )
   GMC_SIERRA_NON_ACC_K2XX = GMNonSccNoCameraPlatformConfig(
     [GMNonAccCarDocs("GMC Sierra 1500 Non-ACC 2015")],
-    # wheelbase 3.645 m: confirmed, double cab short bed, 143.5 in
-    # steerRatio 17.3: K2XX family value, unmeasured on this truck (log-fit planned)
+    # wheelbase 3.645 m: confirmed, double cab short bed, 143.5 in (owner-confirmed)
+    # steerRatio 22.0: this truck's own paramsd log-fit (effective ~23, steerRatioValid, std ~0.01 over a
+    # 23 min highway drive, route 00000011); conservative prior just below the learned value. Was 17.3,
+    # copied from the Regal TourX. paramsd keeps learning live from this prior and persists it (LiveParametersV2)
     # centerToFrontRatio 0.49: copied from Suburban NON_ACC, unmeasured
     # tireStiffnessFactor 1.0: stated explicitly (GMCarSpecs); same effective
     # value the Suburban entry inherits silently from the CarSpecs base default
-    GMCarSpecs(wheelbase=3.645, steerRatio=17.3, centerToFrontRatio=0.49, tireStiffnessFactor=1.0),
+    GMCarSpecs(wheelbase=3.645, steerRatio=22.0, centerToFrontRatio=0.49, tireStiffnessFactor=1.0),
   )
   CADILLAC_CT6_NON_ACC_1ST_GEN = GMNonSccPlatformConfig(
     [GMNonAccCarDocs("Cadillac CT6 Non-ACC 2017-18")],
