@@ -250,7 +250,8 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # pickup). torque_data/substitute.toml already maps this platform to CHEVROLET_SILVERADO, so this
       # pulls that vehicle's torque baseline (latAccelFactor/friction) and lets torqued live-tune from
       # there, instead of falling through to the generic GM PID baseline (which has no integral term).
-      # steerActuatorDelay and steerRatio fallback priors are set below from this truck's own live learners.
+      # steerActuatorDelay fallback prior is set below from this truck's live lag learner; the steerRatio
+      # log-fit lives in the platform spec (GMCarSpecs above).
       CarInterfaceBase.configure_torque_tune(candidate, stock_cp.lateralTuning)
       # This truck's own logs (torqued live-learner, ~10k points over a 31 min highway drive, corroborated by
       # two independent log reviews) consistently fit latAccelFactor ~1.5 and friction ~0.15 -- well below the
@@ -260,15 +261,11 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # static baseline instead.
       stock_cp.lateralTuning.torque.latAccelFactor = 1.5
       stock_cp.lateralTuning.torque.friction = 0.15
-      # Fallback priors grounded in this truck's own on-road learners (route 00000011; see gm_module_research
-      # drive-review-torque-icbm-floor-2026-12-18). These only apply at cold start / learned-cache wipe:
-      # sunnypilot's live learners own and persist the operational values -- lateralDelay (LagdToggle on,
-      # LagdValueCache ~0.30) for the delay, and vehicleParameters/paramsd (consumed every cycle via
-      # VM.update_params, persisted in LiveParametersV2) for the steer ratio. The prior fallbacks (0.1 delay,
-      # 17.3 ratio -- the latter copied from the Regal TourX) under-anticipated lag and under-steered until the
-      # learners re-converged, so raise them toward the measured values.
+      # steerActuatorDelay fallback grounded in this truck's live lag learner (route 00000011; see
+      # gm_module_research drive-review-torque-icbm-floor-2026-12-18). Applies only at cold start /
+      # learned-cache wipe: with LagdToggle on, lateralDelay (LagdValueCache ~0.30) owns the operational value.
+      # The prior 0.1 (Silverado baseline) under-anticipated the rack's lag until the learner re-converged.
       stock_cp.steerActuatorDelay = 0.25  # learned ~0.30, but that learner was only ~20% calibrated -- conservative freeze
-      stock_cp.steerRatio = 22.0  # effective learned ~23 (steerRatioValid, std ~0.01) vs the old 17.3 guess
 
     # NON_ACC vehicles should use camera car speed thresholds
     if ret.flags & GMFlagsSP.NON_ACC:
