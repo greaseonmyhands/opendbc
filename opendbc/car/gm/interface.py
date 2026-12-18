@@ -245,6 +245,15 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
     elif candidate in (CAR.CHEVROLET_EQUINOX_NON_ACC_3RD_GEN, ):
       CarInterfaceBase.configure_torque_tune(candidate, stock_cp.lateralTuning)
 
+    elif candidate == CAR.GMC_SIERRA_NON_ACC_K2XX:
+      # Start from the officially supported 2020-21 Silverado/Sierra baseline (same Global-A full-size
+      # pickup). torque_data/substitute.toml already maps this platform to CHEVROLET_SILVERADO, so this
+      # pulls that vehicle's torque baseline (latAccelFactor/friction) and lets torqued live-tune from
+      # there, instead of falling through to the generic GM PID baseline (which has no integral term).
+      # steerActuatorDelay stays at the 0.1 baseline (the Silverado value); steerRatio is tracked
+      # separately for a log-fit and matters far less under torque control than under PID.
+      CarInterfaceBase.configure_torque_tune(candidate, stock_cp.lateralTuning)
+
     # NON_ACC vehicles should use camera car speed thresholds
     if ret.flags & GMFlagsSP.NON_ACC:
       stock_cp.dashcamOnly = False
