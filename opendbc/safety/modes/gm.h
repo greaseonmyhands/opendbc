@@ -96,7 +96,7 @@ static void gm_rx_hook(const CANPacket_t *msg) {
 
 static bool gm_tx_hook(const CANPacket_t *msg) {
   const TorqueSteeringLimits GM_STEERING_LIMITS = {
-    .max_torque = 300,
+    .max_torque = 400,  // 4Nm with the patched K43 EPS cal (stock 300/3Nm); requires a panda reflash to take effect
     .max_rate_up = 10,
     .max_rate_down = 15,
     .driver_torque_allowance = 65,

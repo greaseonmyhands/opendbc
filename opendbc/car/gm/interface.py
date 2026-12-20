@@ -259,7 +259,12 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # ran wide in curves (~half the requested lat accel). GM is not in torqued's ALLOWED_CARS, so the live
       # value is never applied (lateralTorqueParameters.useParams stays False); bake the learned fit in as the
       # static baseline instead.
-      stock_cp.lateralTuning.torque.latAccelFactor = 1.5
+      # 4 Nm cap rescale (STEER_MAX 300->400 for the patched K43 cal): latAccelFactor x4/3 (1.5 -> 2.0) so the
+      # normalized demand for a given lateral accel is unchanged and 4 Nm is headroom only, not a 33% gain jump.
+      # friction stays 0.15 on purpose: the op1.0 lateral-accel-space controller computes torque as
+      # (output_lataccel / latAccelFactor) * STEER_MAX, so scaling latAccelFactor x4/3 alongside STEER_MAX x4/3
+      # preserves feedforward, friction AND PID torque identically -- do NOT also scale friction.
+      stock_cp.lateralTuning.torque.latAccelFactor = 2.0  # learned fit 1.5 x 4/3 for the 4 Nm cap
       stock_cp.lateralTuning.torque.friction = 0.15
       # steerActuatorDelay fallback grounded in this truck's live lag learner (route 00000011; see
       # gm_module_research drive-review-torque-icbm-floor-2026-12-18). Applies only at cold start /
