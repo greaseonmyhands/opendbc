@@ -298,8 +298,16 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
     # Lower only after the rack is shown to steer lower (EPS floor patch / bench 0x3E9 sweep).
     # minEnableSpeed: FIRST-DRIVES ONLY engagement floor, same value until the baseline drives are
     # accepted. Relaxing it to 24 mph does not lower steering: minSteerSpeed still holds at 40.
+    #
+    # FLOOR TEST (2026-12-25): lowered 40 -> 25 mph to pair with the patched cal
+    # exchange/files/eps-cal-floor-patch-2026-12-25/84391527-FLOOR25-patched.dec (authority curve
+    # @0xe45e flattened + cal[5]@0xe080 50->5 km/h). Purpose: let openpilot command active 0x180 in
+    # the 25-38 mph band so the patched cal can be observed via 0x184 LKATorqueDeliveredStatus.
+    # CAVEAT: 25-38 mph becomes "engaged, commanding, no lowSpeedAlert"; if the patched cal does NOT
+    # remove the rack floor, that band is engaged-with-no-steering-and-no-warning. Revert both this
+    # and the cal to stock if the rack does not steer below ~38. Pre-floor-test value was 40 mph.
     if candidate == CAR.GMC_SIERRA_NON_ACC_K2XX:
-      stock_cp.minSteerSpeed = 40 * CV.MPH_TO_MS  # 40 mph
-      stock_cp.minEnableSpeed = 40 * CV.MPH_TO_MS  # 40 mph
+      stock_cp.minSteerSpeed = 25 * CV.MPH_TO_MS  # 25 mph (FLOOR TEST; was 40)
+      stock_cp.minEnableSpeed = 25 * CV.MPH_TO_MS  # 25 mph (FLOOR TEST; was 40)
 
     return ret
