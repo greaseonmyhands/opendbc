@@ -264,7 +264,7 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # normalized output x the larger STEER_MAX over-commands ~33% everywhere. Base log-fit at STEER_MAX=300 is 1.5.
       # Also compensates the EPS-side coupling (the 4 Nm OS patch raises the rack slew-rate floor +33% too).
       stock_cp.lateralTuning.torque.latAccelFactor = 2.0
-      stock_cp.lateralTuning.torque.friction = 0.15  # left at the 300-ceiling fit; ~0.1125 would hold physical friction constant (second-order; validate on-road)
+      stock_cp.lateralTuning.torque.friction = 0.1125  # 0.15 x 300/400: holds physical friction constant at the 4 Nm ceiling (Muse Q3; one variable at a time for the discriminator drive)
       # steerActuatorDelay fallback grounded in this truck's live lag learner (route 00000011; see
       # gm_module_research drive-review-torque-icbm-floor-2026-12-18). Applies only at cold start /
       # learned-cache wipe: with LagdToggle on, lateralDelay (LagdValueCache ~0.30) owns the operational value.
@@ -294,16 +294,13 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
                      CAR.CHEVROLET_TRAILBLAZER_NON_ACC_2ND_GEN, CAR.CADILLAC_XT5_NON_ACC_1ST_GEN):
       stock_cp.dashcamOnly = True
 
-    # K2XX Sierra: the K43 EPS accepts LKA torque only above ~38 mph and below that ignores it
-    # WITHOUT a fault, so lateral can look engaged while nothing steers. MADS engages lateral at any
-    # speed, so the engagement floor alone does not cover this: minSteerSpeed is the real guard.
-    # Below it controlsd drops latActive and carstate raises lowSpeedAlert ("Steer Assist Unavailable
-    # Below 40 mph", with a prompt chime); the ICBM consumer also will not tap SET- below it.
-    # Lower only after the rack is shown to steer lower (EPS floor patch / bench 0x3E9 sweep).
-    # minEnableSpeed: FIRST-DRIVES ONLY engagement floor, same value until the baseline drives are
-    # accepted. Relaxing it to 24 mph does not lower steering: minSteerSpeed still holds at 40.
+    # K2XX Sierra floor. The 2026-12-25 truck test proved there is NO EPS speed floor: on this build the
+    # K43 delivered LKA torque (CAN 0x184 LKATorqueDeliveredStatus Active) down to ~26.6 mph, limited only
+    # by this engagement floor -- the old "~38 mph rack floor" was openpilot's own minSteerSpeed, not the
+    # rack. Set to 25 mph. minEnableSpeed held equal. Lower further toward the T1XX ~6 mph class only after
+    # a lower-speed drive confirms it; stock/CC-long longitudinal still bottoms at the PCM's ~24 mph.
     if candidate == CAR.GMC_SIERRA_NON_ACC_K2XX:
-      stock_cp.minSteerSpeed = 40 * CV.MPH_TO_MS  # 40 mph
-      stock_cp.minEnableSpeed = 40 * CV.MPH_TO_MS  # 40 mph
+      stock_cp.minSteerSpeed = 25 * CV.MPH_TO_MS  # 25 mph (floor test; was 40)
+      stock_cp.minEnableSpeed = 25 * CV.MPH_TO_MS  # 25 mph (was 40)
 
     return ret
