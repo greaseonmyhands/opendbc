@@ -259,8 +259,12 @@ class CarInterface(CarInterfaceBase, CarInterfaceExt):
       # ran wide in curves (~half the requested lat accel). GM is not in torqued's ALLOWED_CARS, so the live
       # value is never applied (lateralTorqueParameters.useParams stays False); bake the learned fit in as the
       # static baseline instead.
-      stock_cp.lateralTuning.torque.latAccelFactor = 1.5
-      stock_cp.lateralTuning.torque.friction = 0.15
+      # 4 Nm build: scaled 1.5 -> 2.0 (x STEER_MAX 400/300) so the feedforward stays calibrated at the higher
+      # ceiling. torque_from_lateral_accel_linear = lat_accel / latAccelFactor, so without this scale the same
+      # normalized output x the larger STEER_MAX over-commands ~33% everywhere. Base log-fit at STEER_MAX=300 is 1.5.
+      # Also compensates the EPS-side coupling (the 4 Nm OS patch raises the rack slew-rate floor +33% too).
+      stock_cp.lateralTuning.torque.latAccelFactor = 2.0
+      stock_cp.lateralTuning.torque.friction = 0.15  # left at the 300-ceiling fit; ~0.1125 would hold physical friction constant (second-order; validate on-road)
       # steerActuatorDelay fallback grounded in this truck's live lag learner (route 00000011; see
       # gm_module_research drive-review-torque-icbm-floor-2026-12-18). Applies only at cold start /
       # learned-cache wipe: with LagdToggle on, lateralDelay (LagdValueCache ~0.30) owns the operational value.

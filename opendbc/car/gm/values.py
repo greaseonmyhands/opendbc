@@ -12,7 +12,7 @@ Ecu = CarParams.Ecu
 
 
 class CarControllerParams:
-  STEER_MAX = 300  # GM limit is 3Nm. Used by carcontroller to generate LKA output
+  STEER_MAX = 400  # 4 Nm (K43 EPS 4 Nm OS patch; 100 counts/Nm). Was 300 = 3 Nm. Deploy ONLY with the 4 Nm EPS flash.
   STEER_STEP = 3  # Active control frames per command (~33hz)
   INACTIVE_STEER_STEP = 10  # Inactive control frames per command (10hz)
   STEER_DELTA_UP = 10  # Delta rates require review due to observed EPS weakness
